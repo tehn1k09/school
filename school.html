@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Школа">
+<title>Школа</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --muted: #8a8f98;
+    --accent: #2f6fed;
+    --line: #eceef1;
+    --danger: #e5484d;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 16px;
+    padding-bottom: calc(40px + env(safe-area-inset-bottom));
+    max-width: 520px;
+    margin: 0 auto;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1 {
+    font-size: 20px; font-weight: 700; margin: 4px 0 16px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  h1 .actions { display: flex; gap: 6px; }
+  h1 button {
+    font-size: 12px; font-weight: 600; border: none; background: var(--card);
+    color: var(--accent); padding: 8px 12px; border-radius: 10px; cursor: pointer;
+  }
+  h1 button:active { opacity: 0.6; }
+
+  .card {
+    background: var(--card); border-radius: var(--radius); padding: 16px;
+    margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .card h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--muted); margin: 0 0 12px; font-weight: 600;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .card h2 .edit-btn {
+    font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0;
+    border: none; background: var(--bg); color: var(--accent);
+    padding: 6px 10px; border-radius: 8px; cursor: pointer;
+  }
+  .card h2 .edit-btn:active { opacity: 0.6; }
+
+  /* Таймер */
+  .timer { text-align: center; padding: 20px 16px; cursor: pointer; }
+  .timer .label { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .timer .time {
+    font-size: 42px; font-weight: 700; font-variant-numeric: tabular-nums;
+    letter-spacing: -1.5px; line-height: 1.1;
+  }
+  .timer .time.urgent { color: var(--danger); }
+  .timer .sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  /* Расписание */
+  .lesson {
+    display: flex; align-items: center; gap: 12px; padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .lesson:last-child { border-bottom: none; }
+  .lesson .num {
+    width: 26px; height: 26px; border-radius: 8px; background: var(--bg);
+    color: var(--muted); font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .lesson .info { flex: 1; min-width: 0; }
+  .lesson .name { font-size: 15px; font-weight: 500; }
+  .lesson .time { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .lesson.current .num { background: var(--accent); color: #fff; }
+  .lesson.current .name { color: var(--accent); font-weight: 600; }
+
+  /* ДЗ */
+  .hw-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .hw-item:last-child { border-bottom: none; }
+  .hw-item .subject { font-size: 15px; font-weight: 600; }
+  .hw-item .task { font-size: 14px; color: var(--muted); margin-top: 2px; }
+
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 12px; }
+
+  /* Выбор дня */
+  .day-select {
+    display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px;
+    padding-bottom: 2px; scrollbar-width: none;
+  }
+  .day-select::-webkit-scrollbar { display: none; }
+  .day-select button {
+    border: none; background: var(--bg); color: var(--muted);
+    padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    flex-shrink: 0; cursor: pointer;
+  }
+  .day-select button.active { background: var(--accent); color: #fff; }
+
+  /* Модалка */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    display: none; align-items: flex-end; justify-content: center; z-index: 100;
+  }
+  .overlay.show { display: flex; }
+  .sheet {
+    background: var(--card); width: 100%; max-width: 520px;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    max-height: 90vh; overflow-y: auto;
+    animation: slideUp 0.2s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .sheet h3 { margin: 0 0 16px; font-size: 17px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .field input, .field textarea {
+    width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px;
+    font-size: 15px; font-family: inherit; background: var(--bg); color: var(--text);
+    resize: vertical;
+  }
+  .field input:focus, .field textarea:focus {
+    outline: 2px solid var(--accent); outline-offset: -1px; background: #fff;
+  }
+  .field-row { display: flex; gap: 8px; }
+  .field-row .field { flex: 1; }
+  .btn-row { display: flex; gap: 8px; margin-top: 16px; }
+  .btn {
+    flex: 1; padding: 14px; border: none; border-radius: 12px; font-size: 15px;
+    font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .btn:active { opacity: 0.7; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.secondary { background: var(--bg); color: var(--text); }
+  .btn.danger { background: #fdecec; color: var(--danger); }
+
+  .edit-item {
+    display: flex; align-items: center; gap: 8px; padding: 12px;
+    background: var(--bg); border-radius: 10px; margin-bottom: 8px;
+  }
+  .edit-item .txt { flex: 1; min-width: 0; }
+  .edit-item .txt b { display: block; font-size: 14px; }
+  .edit-item .txt span { font-size: 12px; color: var(--muted); }
+  .edit-item button {
+    border: none; background: #fff; width: 32px; height: 32px; border-radius: 8px;
+    font-size: 15px; cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .edit-item button:active { background: var(--line); }
+  .add-btn {
+    width: 100%; padding: 12px; border: 2px dashed var(--line); background: transparent;
+    border-radius: 10px; color: var(--accent); font-size: 14px; font-weight: 600;
+    cursor: pointer; font-family: inherit; margin-top: 4px;
+  }
+  .add-btn:active { background: var(--bg); }
+  .day-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .day-tabs button {
+    flex: 1; padding: 8px 0; font-size: 12px; font-weight: 600;
+    border: none; border-radius: 8px; cursor: pointer;
+    background: var(--bg); color: var(--muted);
+  }
+  .day-tabs button.active { background: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+
+<h1>
+  Моя школа
+  <span class="actions">
+    <button id="btnBells" title="Время звонков">🔔</button>
+    <button id="btnReset" title="Сброс">↺</button>
+  </span>
+</h1>
+
+<div class="card timer" id="timerCard" title="Нажмите, чтобы изменить звонки">
+  <div class="label" id="timerLabel">Загрузка…</div>
+  <div class="time" id="timerTime">--:--</div>
+  <div class="sub" id="timerSub"></div>
+</div>
+
+<div class="card">
+  <h2>Расписание <button class="edit-btn" id="editScheduleBtn">Изменить</button></h2>
+  <div class="day-select" id="daySelect"></div>
+  <div id="schedule"></div>
+</div>
+
+<div class="card">
+  <h2>Домашнее задание <button class="edit-btn" id="editHwBtn">Изменить</button></h2>
+  <div id="homework"></div>
+</div>
+
+<div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+
+<script>
+/* ============ ДАННЫЕ ПО УМОЛЧАНИЮ ============ */
+const DEFAULT_BELLS = [
+  { start: "08:30", end: "09:10" },
+  { start: "09:20", end: "10:00" },
+  { start: "10:10", end: "10:50" },
+  { start: "11:10", end: "11:50" },
+  { start: "12:00", end: "12:40" },
+  { start: "12:50", end: "13:30" },
+  { start: "13:40", end: "14:20" }
+];
+
+const DEFAULT_SCHEDULE = {
+  1: [
+    { name: "Математика", time: "08:30–09:10" },
+    { name: "Русский язык", time: "09:20–10:00" },
+    { name: "Английский", time: "10:10–10:50" },
+    { name: "История", time: "11:10–11:50" },
+    { name: "Физкультура", time: "12:00–12:40" }
+  ],
+  2: [
+    { name: "Литература", time: "08:30–09:10" },
+    { name: "Математика", time: "09:20–10:00" },
+    { name: "Биология", time: "10:10–10:50" },
+    { name: "География", time: "11:10–11:50" }
+  ],
+  3: [
+    { name: "Английский", time: "08:30–09:10" },
+    { name: "Физика", time: "09:20–10:00" },
+    { name: "Химия", time: "10:10–10:50" },
+    { name: "Математика", time: "11:10–11:50" },
+    { name: "ИЗО", time: "12:00–12:40" }
+  ],
+  4: [
+    { name: "Русский язык", time: "08:30–09:10" },
+    { name: "Математика", time: "09:20–10:00" },
+    { name: "История", time: "10:10–10:50" },
+    { name: "Физкультура", time: "11:10–11:50" }
+  ],
+  5: [
+    { name: "Литература", time: "08:30–09:10" },
+    { name: "Английский", time: "09:20–10:00" },
+    { name: "Информатика", time: "10:10–10:50" },
+    { name: "Математика", time: "11:10–11:50" },
+    { name: "Музыка", time: "12:00–12:40" }
+  ],
+  6: [
+    { name: "Классный час", time: "08:30–09:10" },
+    { name: "Математика", time: "09:20–10:00" }
+  ]
+};
+
+const DEFAULT_HOMEWORK = {
+  1: [
+    { subject: "Математика", task: "§12, №145–150" },
+    { subject: "Русский", task: "Упр. 203, правило" }
+  ],
+  2: [
+    { subject: "Литература", task: "Прочитать главу 5" },
+    { subject: "Биология", task: "Параграф 8, вопросы" }
+  ],
+  3: [{ subject: "Английский", task: "Слова Unit 4" }],
+  4: [{ subject: "История", task: "Конспект §7" }],
+  5: [{ subject: "Математика", task: "Подготовка к к/р" }]
+};
+
+/* ============ ХРАНИЛИЩЕ ============ */
+const STORE_KEY = "schoolWidget_v2";
+const clone = o => JSON.parse(JSON.stringify(o));
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      return {
+        bells: d.bells || clone(DEFAULT_BELLS),
+        schedule: d.schedule || clone(DEFAULT_SCHEDULE),
+        homework: d.homework || clone(DEFAULT_HOMEWORK)
+      };
+    }
+  } catch (e) {}
+  return {
+    bells: clone(DEFAULT_BELLS),
+    schedule: clone(DEFAULT_SCHEDULE),
+    homework: clone(DEFAULT_HOMEWORK)
+  };
+}
+function saveData() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+let data = loadData();
+
+/* ============ УТИЛИТЫ ============ */
+const DAY_NAMES = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+const DAY_FULL = ["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
+
+function toDate(base, hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  const d = new Date(base);
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
+function pad(n) { return String(n).padStart(2, "0"); }
+
+/* ============ ТАЙМЕР ============ */
+function updateTimer() {
+  const now = new Date();
+  const lessons = data.bells;
+  const label = document.getElementById("timerLabel");
+  const timeEl = document.getElementById("timerTime");
+  const sub = document.getElementById("timerSub");
+  timeEl.classList.remove("urgent");
+
+  if (!lessons.length) {
+    label.textContent = "Звонки не настроены";
+    timeEl.textContent = "—";
+    sub.textContent = "Нажмите 🔔 сверху";
+    return;
+  }
+
+  let state = null;
+  for (let i = 0; i < lessons.length; i++) {
+    const start = toDate(now, lessons[i].start);
+    const end = toDate(now, lessons[i].end);
+    if (now >= start && now < end) { state = { type: "lesson", end, num: i + 1 }; break; }
+    const next = lessons[i + 1] ? toDate(now, lessons[i + 1].start) : null;
+    if (next && now >= end && now < next) { state = { type: "break", end: next, num: i + 1 }; break; }
+    if (!next && now >= end) { state = { type: "after" }; break; }
+  }
+  if (!state) {
+    const first = toDate(now, lessons[0].start);
+    state = now < first ? { type: "before", end: first } : { type: "after" };
+  }
+
+  if (state.type === "after") {
+    label.textContent = "Уроки закончились";
+    timeEl.textContent = "🎉";
+    sub.textContent = "Отдыхай!";
+    return;
+  }
+  if (state.type === "lesson") { label.textContent = `Идёт ${state.num}-й урок`; sub.textContent = "до звонка"; }
+  else if (state.type === "break") { label.textContent = `Перемена после ${state.num}-го урока`; sub.textContent = "до звонка на урок"; }
+  else { label.textContent = "До первого урока"; sub.textContent = ""; }
+
+  const diff = Math.max(0, state.end - now);
+  const totalSec = Math.floor(diff / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+
+  timeEl.textContent = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  timeEl.classList.toggle("urgent", totalSec <= 60);
+}
+setInterval(updateTimer, 1000);
+
+/* ============ ВЫБОР ДНЯ ============ */
+let selectedDay = new Date().getDay();
+if (selectedDay === 0) selectedDay = 1;
+
+function renderDaySelect() {
+  const wrap = document.getElementById("daySelect");
+  wrap.innerHTML = "";
+  const today = new Date().getDay();
+  for (let d = 1; d <= 6; d++) {
+    const btn = document.createElement("button");
+    btn.textContent = DAY_NAMES[d] + (d === today ? " •" : "");
+    if (d === selectedDay) btn.classList.add("active");
+    btn.onclick = () => {
+      selectedDay = d;
+      renderDaySelect(); renderSchedule(); renderHomework();
+    };
+    wrap.appendChild(btn);
+  }
+}
+
+/* ============ РАСПИСАНИЕ ============ */
+function renderSchedule() {
+  const wrap = document.getElementById("schedule");
+  const lessons = data.schedule[selectedDay] || [];
+  if (!lessons.length) { wrap.innerHTML = '<div class="empty">Нет уроков — отдыхай 🎉</div>'; return; }
+
+  const now = new Date();
+  const isToday = now.getDay() === selectedDay;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+
+  wrap.innerHTML = lessons.map((l, i) => {
+    let current = false;
+    if (isToday && l.time) {
+      const parts = l.time.split("–");
+      if (parts.length === 2) {
+        const [sh, sm] = parts[0].split(":").map(Number);
+        const [eh, em] = parts[1].split(":").map(Number);
+        current = nowMin >= sh*60+sm && nowMin < eh*60+em;
+      }
+    }
+    return `<div class="lesson ${current ? "current" : ""}">
+      <div class="num">${i+1}</div>
+      <div class="info">
+        <div class="name">${esc(l.name)}</div>
+        <div class="time">${esc(l.time)}</div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+/* ============ ДЗ ============ */
+function renderHomework() {
+  const wrap = document.getElementById("homework");
+  const hw = data.homework[selectedDay] || [];
+  if (!hw.length) { wrap.innerHTML = '<div class="empty">Домашки нет 🎉</div>'; return; }
+  wrap.innerHTML = hw.map(h => `
+    <div class="hw-item">
+      <div class="subject">${esc(h.subject)}</div>
+      <div class="task">${esc(h.task)}</div>
+    </div>
+  `).join("");
+}
+
+/* ============ МОДАЛКА ============ */
+const overlay = document.getElementById("overlay");
+const sheet = document.getElementById("sheet");
+
+function openSheet(html) { sheet.innerHTML = html; overlay.classList.add("show"); }
+function closeSheet() { overlay.classList.remove("show"); sheet.innerHTML = ""; }
+overlay.addEventListener("click", e => { if (e.target === overlay) closeSheet(); });
+
+function bindActions(container, handlers) {
+  container.querySelectorAll("[data-act]").forEach(b => {
+    b.onclick = () => {
+      const i = b.dataset.i !== undefined ? +b.dataset.i : -1;
+      handlers[b.dataset.act]?.(i);
+    };
+  });
+}
+
+/* ============ РЕДАКТОР РАСПИСАНИЯ ============ */
+function editSchedule() {
+  let day = selectedDay;
+  const draft = clone(data.schedule);
+
+  function render() {
+    const list = draft[day] || (draft[day] = []);
+    const items = list.map((l, i) => `
+      <div class="edit-item">
+        <div class="txt"><b>${esc(l.name)}</b><span>${esc(l.time || "—")}</span></div>
+        <button data-act="up" data-i="${i}">↑</button>
+        <button data-act="down" data-i="${i}">↓</button>
+        <button data-act="edit" data-i="${i}">✎</button>
+        <button data-act="del" data-i="${i}">✕</button>
+      </div>
+    `).join("") || '<div class="empty">Пока пусто</div>';
+
+    const tabs = [1,2,3,4,5,6].map(d =>
+      `<button class="${d===day?"active":""}" data-day="${d}">${DAY_NAMES[d]}</button>`
+    ).join("");
+
+    openSheet(`
+      <h3>Расписание — ${DAY_FULL[day]}</h3>
+      <div class="day-tabs">${tabs}</div>
+      ${items}
+      <button class="add-btn" data-act="add">+ Добавить урок</button>
+      <div class="btn-row">
+        <button class="btn secondary" data-act="cancel">Отмена</button>
+        <button class="btn primary" data-act="save">Сохранить</button>
+      </div>
+    `);
+
+    sheet.querySelectorAll("[data-day]").forEach(b => {
+      b.onclick = () => { day = +b.dataset.day; render(); };
+    });
+
+    bindActions(sheet, {
+      add: () => openLessonForm(day, null, l => { (draft[day] = draft[day] || []).push(l); render(); }),
+      edit: i => openLessonForm(day, draft[day][i], u => { draft[day][i] = u; render(); }),
+      del: i => { draft[day].splice(i, 1); render(); },
+      up: i => { if (i > 0) { [draft[day][i-1], draft[day][i]] = [draft[day][i], draft[day][i-1]]; render(); } },
+      down: i => { if (i < draft[day].length-1) { [draft[day][i+1], draft[day][i]] = [draft[day][i], draft[day][i+1]]; render(); } },
+      cancel: closeSheet,
+      save: () => {
+        data.schedule = draft; saveData();
+        renderSchedule(); renderHomework(); closeSheet();
+      }
+    });
+  }
+  render();
+}
+
+function openLessonForm(day, existing, onSave) {
+  openSheet(`
+    <h3>${existing ? "Изменить урок" : "Новый урок"} — ${DAY_FULL[day]}</h3>
+    <div class="field">
+      <label>Предмет</label>
+      <input id="fName" type="text" value="${esc(existing?.name || "")}" placeholder="Математика">
+    </div>
+    <div class="field">
+      <label>Время (например, 08:30–09:10)</label>
+      <input id="fTime" type="text" value="${esc(existing?.time || "")}" placeholder="08:30–09:10">
+    </div>
+    <div class="btn-row">
+      <button class="btn secondary" id="fCancel">Отмена</button>
+      <button class="btn primary" id="fSave">Сохранить</button>
+    </div>
+  `);
+  document.getElementById("fCancel").onclick = () => editSchedule();
+  document.getElementById("fSave").onclick = () => {
+    const name = document.getElementById("fName").value.trim();
+    const time = document.getElementById("fTime").value.trim();
+    if (!name) return;
+    onSave({ name, time });
+  };
+}
+
+/* ============ РЕДАКТОР ДЗ ============ */
+function editHomework() {
+  let day = selectedDay;
+  const draft = clone(data.homework);
+
+  function render() {
+    const list = draft[day] || (draft[day] = []);
+    const items = list.map((h, i) => `
+      <div class="edit-item">
+        <div class="txt"><b>${esc(h.subject)}</b><span>${esc(h.task)}</span></div>
+        <button data-act="edit" data-i="${i}">✎</button>
+        <button data-act="del" data-i="${i}">✕</button>
+      </div>
+    `).join("") || '<div class="empty">Пока пусто</div>';
+
+    const tabs = [1,2,3,4,5,6].map(d =>
+      `<button class="${d===day?"active":""}" data-day="${d}">${DAY_NAMES[d]}</button>`
+    ).join("");
+
+    openSheet(`
+      <h3>Домашка — ${DAY_FULL[day]}</h3>
+      <div class="day-tabs">${tabs}</div>
+      ${items}
+      <button class="add-btn" data-act="add">+ Добавить задание</button>
+      <div class="btn-row">
+        <button class="btn secondary" data-act="cancel">Отмена</button>
+        <button class="btn primary" data-act="save">Сохранить</button>
+      </div>
+    `);
+
+    sheet.querySelectorAll("[data-day]").forEach(b => {
+      b.onclick = () => { day = +b.dataset.day; render(); };
+    });
+
+    bindActions(sheet, {
+      add: () => openHwForm(null, h => { (draft[day] = draft[day] || []).push(h); render(); }),
+      edit: i =>
